@@ -499,6 +499,9 @@ const emailService = {
 		}
 
 		const domain = emailUtils.getDomain(accountRow.email);
+		if (!domainList.some(item => item.toLowerCase() === '@' + domain.toLowerCase())) {
+			throw new BizError(t('notExistDomain'));
+		}
 		const resendToken = resendTokens[domain];
 		const relay = !allInternal && selectRelay(c.env.OUTBOUND_RELAY, domain);
 		const useCloudflareEmail = !relay && !!c.env.email;

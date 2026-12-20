@@ -20,6 +20,7 @@ export async function email(message, env, ctx) {
 
 		const {
 			receive,
+			domainList,
 			tgChatId,
 			tgBotStatus,
 			forwardStatus,
@@ -41,6 +42,12 @@ export async function email(message, env, ctx) {
 
 		if (receive === settingConst.receive.CLOSE) {
 			message.setReject('Service suspended');
+			return;
+		}
+
+		const recipientDomain = emailUtils.getDomain(message.to).toLowerCase();
+		if (!domainList.some(domain => domain.toLowerCase() === '@' + recipientDomain)) {
+			message.setReject('Recipient domain not served');
 			return;
 		}
 

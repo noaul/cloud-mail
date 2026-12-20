@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import emailService from '../src/service/email-service';
+import settingService from '../src/service/setting-service';
 import { selectRelay } from '../src/service/outbound-relay.mjs';
 
 vi.mock('../src/service/setting-service', () => ({ default: { query: () => ({
@@ -61,4 +62,12 @@ test('internal recipients remain local', async () => {
 	await send({ receiveEmail: ['other@example.org'] });
 	expect(fetch).not.toHaveBeenCalled();
 	expect(emailService.HandleOnSiteEmail).toHaveBeenCalledOnce();
+});
+
+test('an existing mailbox cannot send from a retired domain', async () => {
+	vi.spyOn(settingService, 'query').mockResolvedValueOnce({
+		send: 0, domainList: ['@other.example.org'], resendTokens: {}
+	});
+	await expect(send()).rejects.toThrow('notExistDomain');
+	expect(fetch).not.toHaveBeenCalled();
 });
