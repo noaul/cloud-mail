@@ -69,10 +69,8 @@ jobs:
             exit 1
           fi
           
-          if ! jq -e 'type == "array"' <<< "$DOMAIN" ; then
-            echo "❌ DOMAIN variable must be a JSON array (e.g., [\"example.com\"])."
-            exit 1
-          fi
+          DOMAIN=$(node ../.github/scripts/domains.mjs)
+          echo "::add-mask::$DOMAIN"
           
           if [ -z "$ADMIN" ]; then
             echo "❌ ADMIN variable cannot be empty."
@@ -222,6 +220,21 @@ jobs:
           
           echo "worker_url=$WORKER_URL" >> $GITHUB_OUTPUT
           echo "✅ Setup completed."
+
+      - name: Verify deployed mailbox service
+        env:
+          WORKER_URL: ${{ steps.deploy.outputs.worker_url }}
+        if: steps.deploy.outputs.worker_url != ''
+        run: |
+          for attempt in {1..6}; do
+            if curl -fs --max-time 12 "$WORKER_URL/api/setting/websiteConfig" | jq -e '.code == 200 and (.data.domainList | type == "array")' >/dev/null; then
+              echo "Mailbox configuration API is healthy."
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "::error::Mailbox configuration API did not return a valid response."
+          exit 1
 
       - name: 🗑️ Delete workflow runs
         uses: GitRML/delete-workflow-runs@main
