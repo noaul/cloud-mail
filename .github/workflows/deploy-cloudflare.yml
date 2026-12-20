@@ -198,10 +198,31 @@ jobs:
 
       - name: 🚀 Start deployment
         id: deploy
+        env:
+          OUTBOUND_RELAY: ${{ secrets.OUTBOUND_RELAY }}
         working-directory: ./mail-worker
         run: |
           echo "🚀 Starting deployment..."
-          pnpm wrangler deploy -c wrangler-action.toml 2>&1 \
+          extra=()
+          if [ -n "$OUTBOUND_RELAY" ]; then
+            file=$(mktemp --suffix=.json)
+            trap 'rm -f "$file"' EXIT
+            node --input-type=module <<'NODE'
+          import { selectRelay } from './src/service/outbound-relay.mjs';
+          const config = process.env.OUTBOUND_RELAY;
+          const { domains } = JSON.parse(config);
+          const relay = selectRelay(config, domains[0]);
+          const res = await fetch(relay.origin + '/v1/check', {
+            method: 'POST', redirect: 'error', signal: AbortSignal.timeout(15000),
+            headers: { Authorization: 'Bearer ' + relay.token }
+          });
+          if (!res.ok || !(await res.json()).ready) throw new Error('Relay not ready');
+          NODE
+            jq -n '{OUTBOUND_RELAY: env.OUTBOUND_RELAY}' > "$file"
+            extra+=(--secrets-file "$file")
+            unset OUTBOUND_RELAY
+          fi
+          pnpm wrangler deploy -c wrangler-action.toml "${extra[@]}" 2>&1 \
             | tee deploy.log \
             | grep -v "https://.*\.workers\.dev" \
             | sed -E 's/env\.domain .*/env.domain (***)/' \

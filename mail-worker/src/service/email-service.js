@@ -10,6 +10,7 @@ import BizError from '../error/biz-error';
 import emailUtils from '../utils/email-utils';
 import fileUtils from '../utils/file-utils';
 import { Resend } from 'resend';
+import { selectRelay, submitRelay } from './outbound-relay.mjs';
 import attService from './att-service';
 import { parseHTML } from 'linkedom';
 import userService from './user-service';
@@ -499,10 +500,11 @@ const emailService = {
 
 		const domain = emailUtils.getDomain(accountRow.email);
 		const resendToken = resendTokens[domain];
-		const useCloudflareEmail = !!c.env.email;
+		const relay = !allInternal && selectRelay(c.env.OUTBOUND_RELAY, domain);
+		const useCloudflareEmail = !relay && !!c.env.email;
 
 		//如果接收方存在站外邮箱，又没有发信服务
-		if (!useCloudflareEmail && !resendToken && !allInternal) {
+		if (!relay && !useCloudflareEmail && !resendToken && !allInternal) {
 			throw new BizError(t('noSendProvider'));
 		}
 
@@ -567,12 +569,12 @@ const emailService = {
 			}
 		};
 
-		// 全部站内收件人走本地投递；存在站外收件人时优先 CF，其次 Resend。
+		// 站内邮件仍在本地投递。指定域名使用中继，其他域名保留原发信渠道。
 		let deliveries;
 		if (allInternal) {
 			deliveries = this.sendInternal(c, context);
-		} else if (useCloudflareEmail) {
-			deliveries = this.sendCloudflare(c, context);
+		} else if (relay || useCloudflareEmail) {
+			deliveries = this.sendExternal(c, context, relay);
 		} else {
 			deliveries = this.sendResend(c, context);
 		}
@@ -620,15 +622,17 @@ const emailService = {
 		}
 	},
 
-	// CF 发送：普通发送一次提交所有收件人，分开发送逐人调用并保存结果。
-	async *sendCloudflare(c, { separate, sendParams, saveParams }) {
+	// 逐组提交，结果不明确时不切换渠道重发，以免重复投递。
+	async *sendExternal(c, { separate, sendParams, saveParams }, relay) {
+		const attachments = relay ? await this.toResendAttachments(sendParams.attachments) : sendParams.attachments;
 		const recipientGroups = separate
 			? sendParams.receiveEmail.map(address => [address])
 			: [sendParams.receiveEmail];
 		for (const receiveEmail of recipientGroups) {
 			let result;
 			try {
-				result = await this.sendByCloudflareEmail(c, { ...sendParams, receiveEmail });
+				const params = { ...sendParams, receiveEmail, attachments };
+				result = relay ? await submitRelay(relay, params) : await this.sendByCloudflareEmail(c, params);
 			} catch (error) {
 				if (!separate) throw error;
 				// 分开发送遇到渠道错误即停止，已成功的记录由入口汇总。
