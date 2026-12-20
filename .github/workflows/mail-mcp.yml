@@ -49,10 +49,11 @@ jobs:
         run: |
           npm ci --no-fund --no-audit
           npm --prefix web ci --no-fund --no-audit
-          npm run check && npm test && npm run build
+          npm run check && npm test && npm run build && node scripts/verify.mjs
       - name: Deploy gateway
         if: inputs.release != 'check'
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          MAIL_MCP_ZONE_ID: ${{ secrets.MAIL_MCP_ZONE_ID }}
         run: node scripts/deploy.mjs
