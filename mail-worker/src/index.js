@@ -9,6 +9,7 @@ import analysisService from './service/analysis-service';
 import { handleWsUpgrade } from './websocket/connect';
 import proxyService from './service/proxy-service';
 export { MailHub } from './websocket/hub'; // Durable Object 必须从 Worker 入口导出
+export { MailMcpBridge } from './rpc/mail-mcp-bridge';
 export default {
 	 async fetch(req, env, ctx) {
 

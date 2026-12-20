@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self'; connect-src 'self'; form-action https://mails.uov.me">
+<title>登录邮件管理台</title>
+<style>body{margin:12vh auto;padding:24px;max-width:440px;background:#f3f6fc;color:#172642;font:16px/1.7 system-ui}main{background:white;padding:30px;border-radius:22px;box-shadow:0 12px 40px #19345910}h1{font-size:22px}button,a{color:#2558c8}button{cursor:pointer;padding:12px 20px;border:0;border-radius:10px;background:#2457cf;color:white;font-size:16px}button:disabled{opacity:.5}</style>
+</head><body><main><strong>Cloud Mail</strong><h1>登录邮件管理台</h1>
+<p id="notice">使用当前主账号登录 mails.uov.me。只有你本人发起登录时才继续。</p>
+<button id="approve" disabled>确认登录</button> <a href="/" target="_blank" rel="noreferrer">切换账号</a>
+<form method="post" action="https://mails.uov.me/admin/callback"><input name="ticket" type="hidden"></form>
+</main><script src="/mcp-connect.js"></script></body></html>

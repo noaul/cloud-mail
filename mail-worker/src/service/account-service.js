@@ -15,7 +15,7 @@ import verifyRecordService from './verify-record-service';
 
 const accountService = {
 
-	async add(c, params, userId) {
+	async add(c, params, userId, { allowRestore = true } = {}) {
 
 		const { addEmailVerify , addEmail, manyEmail, addVerifyCount, minEmailPrefix, emailPrefixFilter } = await settingService.query(c);
 
@@ -53,7 +53,7 @@ const accountService = {
 			if (accountRow.isDel !== isDel.DELETE) {
 				throw new BizError(t('isRegAccount'));
 			}
-			if (accountRow.userId !== userId) {
+			if (!allowRestore || accountRow.userId !== userId) {
 				throw new BizError(t('isDelAccount'));
 			}
 		}
