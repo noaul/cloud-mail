@@ -41,7 +41,7 @@ test('a submitted message retains the authorized sender, CC and attachment', asy
 	expect(fetch).toHaveBeenCalledTimes(1);
 	const [url, request] = fetch.mock.calls[0];
 	expect(url).toBe('https://smtp.example.org/v1/send');
-	expect(request.redirect).toBe('error');
+	expect(request.redirect).toBe('manual');
 	expect(JSON.parse(request.body)).toMatchObject({
 		accountEmail: 'me@example.org', ccEmail: ['copy@example.net'], attachments: [{ content: 'YWJj' }]
 	});
@@ -50,9 +50,11 @@ test('an unowned sender is rejected before submission', async () => {
 	await expect(send({}, 8)).rejects.toThrow('sendEmailNotCurUser');
 	expect(fetch).not.toHaveBeenCalled();
 });
-test('an unavailable relay does not trigger a second provider or save a sent record', async () => {
-	fetch.mockResolvedValueOnce(new Response(null, { status: 502 }));
-	await expect(send()).rejects.toThrow('502');
+test.each([307, 502])('relay HTTP %i stops delivery without retrying or saving a sent record', async status => {
+	fetch.mockResolvedValueOnce(new Response(null, {
+		status, headers: status === 307 ? { Location: 'https://redirect.example.net/' } : {}
+	}));
+	await expect(send()).rejects.toThrow(`Mail relay HTTP ${status}`);
 	expect(fetch).toHaveBeenCalledTimes(1);
 	expect(emailService.saveSentEmail).not.toHaveBeenCalled();
 });

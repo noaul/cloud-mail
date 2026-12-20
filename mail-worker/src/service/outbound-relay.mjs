@@ -11,7 +11,8 @@ export function selectRelay(config, domain) {
 
 export async function submitRelay(relay, params) {
 	const response = await fetch(relay.origin + '/v1/send', {
-		method: 'POST', redirect: 'error',
+		// Workers returns 3xx to the !response.ok check without forwarding credentials or mail.
+		method: 'POST', redirect: 'manual',
 		headers: { Authorization: 'Bearer ' + relay.token, 'Content-Type': 'application/json' },
 		body: JSON.stringify(params),
 		signal: AbortSignal.timeout(35000)
