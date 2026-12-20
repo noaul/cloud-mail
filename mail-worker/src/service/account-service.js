@@ -49,12 +49,13 @@ const accountService = {
 
 		let accountRow = await this.selectByEmailIncludeDel(c, email);
 
-		if (accountRow && accountRow.isDel === isDel.DELETE) {
-			throw new BizError(t('isDelAccount'));
-		}
-
 		if (accountRow) {
-			throw new BizError(t('isRegAccount'));
+			if (accountRow.isDel !== isDel.DELETE) {
+				throw new BizError(t('isRegAccount'));
+			}
+			if (accountRow.userId !== userId) {
+				throw new BizError(t('isDelAccount'));
+			}
 		}
 
 		if (email.includes('+')) {
@@ -96,7 +97,18 @@ const accountService = {
 		}
 
 
-		accountRow = await orm(c).insert(account).values({ email: email, userId: userId, name: emailUtils.getName(email) }).returning().get();
+		if (accountRow) {
+			// Keep the original account ID and mail. Recheck ownership and state at write time.
+			accountRow = await orm(c).update(account).set({ isDel: isDel.NORMAL })
+				.where(and(
+					eq(account.accountId, accountRow.accountId),
+					eq(account.userId, userId),
+					eq(account.isDel, isDel.DELETE)
+				)).returning().get();
+			if (!accountRow) throw new BizError(t('isRegAccount'));
+		} else {
+			accountRow = await orm(c).insert(account).values({ email, userId, name: emailUtils.getName(email) }).returning().get();
+		}
 
 		if (addEmailVerify === settingConst.addEmailVerify.COUNT && !addVerifyOpen) {
 			const row = await verifyRecordService.increaseAddCount(c);
