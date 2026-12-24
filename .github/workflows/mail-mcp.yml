@@ -56,4 +56,6 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           MAIL_MCP_ZONE_ID: ${{ secrets.MAIL_MCP_ZONE_ID }}
+          DAMAIL_CN_KEY: ${{ secrets.DAMAIL_CN_KEY }}
+          DAMAIL_GLOBAL_KEY: ${{ secrets.DAMAIL_GLOBAL_KEY }}
         run: node scripts/deploy.mjs
