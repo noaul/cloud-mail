@@ -218,3 +218,24 @@ test('管理台登录交接凭证限定用途、主账号和浏览器状态', as
   await expect(call('ticket', {ticket, state:'b'.repeat(64)})).rejects.toThrow();
   await expect(call('verify', {token:ticket})).rejects.toThrow();
 });
+
+test('富文本和纯文本同时交给中继，发件记录保留排版', async () => {
+	env.OUTBOUND_RELAY = JSON.stringify({ origin: 'https://relay.example.org', token: 'a'.repeat(64), domains: ['example.com'] });
+	const html = '<div><h1 style="font-size:24px">标题</h1><p style="font-size:18px">正文</p></div>';
+	const text = '标题\n\n正文';
+	vi.mocked(fetch).mockResolvedValueOnce(Response.json({ id: 'offline', rejected: 0 }));
+	const sent = await call('send', { ...draft, text, html });
+	expect(fetch).toHaveBeenCalledTimes(1);
+	const [url, request] = vi.mocked(fetch).mock.calls[0];
+	expect(url).toBe('https://relay.example.org/v1/send');
+	expect(JSON.parse(request.body)).toMatchObject({ text, html });
+	vi.mocked(fetch).mockClear();
+	expect(db.prepare('select text,content from email where email_id=?').get(sent.id)).toMatchObject({ text, content: html });
+});
+
+test('格式错误时不尝试投递', async () => {
+	for (const html of [true, ' ', 'a'.repeat(400001)]) {
+		await expect(call('send', { ...draft, html })).rejects.toThrow();
+	}
+	expect(env.email.send).not.toHaveBeenCalled();
+});

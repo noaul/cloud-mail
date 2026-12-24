@@ -122,12 +122,14 @@ async function organize(c, owner, emailId, action) {
 	return { ok: true };
 }
 
-async function send(c, owner, { to, subject, text, replyToId, attachments }) {
+async function send(c, owner, { to, subject, text, html, replyToId, attachments }) {
 	check(Array.isArray(to) && to.length && to.length <= 50 && [...to].every(address), '收件地址无效');
 	check(header(subject) && header(owner.name) && typeof text === 'string');
 	const reply = replyToId === undefined ? null : await message(c, owner, replyToId);
 	check(!reply?.messageId || header(reply.messageId), '回复邮件标识无效');
-	const content = '<pre>' + text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;') + '</pre>';
+	// Only the internal Mail Hub binding supplies allowlisted HTML. Never interpret plain text as markup.
+	check(html === undefined || (typeof html === 'string' && html.trim() && html.length <= 400000 && text.trim()), '富文本正文无效');
+	const content = html ?? '<pre>' + text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;') + '</pre>';
 	const [sent] = await emailService.send(c, {
 		accountId: owner.accountId, name: owner.name, receiveEmail: to,
 		ccEmail: [], bccEmail: [], manyType: 'together', sendType: reply ? 'reply' : '',
